@@ -1,6 +1,6 @@
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 def is_youtube_url(url):
     hostname = urlparse(url).hostname
@@ -13,33 +13,54 @@ def is_youtube_url(url):
         or hostname == "youtu.be"
     ) 
 
-# test_urls = [
-#     "https://www.youtube.com/watch?v=123",
-#     "https://youtu.be/abc",
-#     "https://m.youtube.com/watch?v=456",
-#     "https://notyoutube.com/video",
-#     "https://youtube.com.evil.example/video",
-#     "https://www.google.com"
-# ]
-test_urls = [
-    "not-a-url",
-    "https:///watch?v=123",
-    "https://"
-]
+def extract_youtube_links(soup):
+    youtube_links = []
 
-for url in test_urls:
-    print(url, "->", is_youtube_url(url))
+    for link in soup.find_all("a"):
+        href = link.get("href")
 
-# url = "https://example.com"
-# test_url = "https://www.youtube.com/watch?v=123"
+        if href and is_youtube_url(href):
+            youtube_links.append(href)
 
+    return youtube_links
 
-# response = requests.get(url)
-# source = BeautifulSoup(response.text, 'lxml')
-# parsed_url = urlparse(test_url)
+def extract_embedded_youtube_links(soup):
+    youtube_links = []
 
-# print(response.status_code)
-# print(source.prettify())
-# print(source.title.text)
-# print(parsed_url)
-#print(parsed_url.hostname)
+    for iframe in soup.find_all("iframe"):
+        src = iframe.get("src")
+
+        if src and is_youtube_url(src):
+            youtube_links.append(src)
+
+    return youtube_links
+
+def extract_all_youtube_links(soup):
+    youtube_links = []
+    seen_links = set()
+
+    links = extract_youtube_links(soup)
+    embedded_links = extract_embedded_youtube_links(soup)
+
+    for url in links + embedded_links:
+        if url not in seen_links:
+            youtube_links.append(url)
+            seen_links.add(url)
+
+    return youtube_links
+
+def extract_video_id(url):
+    parsed_url = urlparse(url)
+
+    if parsed_url.hostname == "youtu.be":
+        return parsed_url.path.split("/")[-1]
+
+    elif parsed_url.hostname in ("youtube.com", "www.youtube.com"):
+        if parsed_url.path == "/watch":
+            query_params = parse_qs(parsed_url.query)
+            return query_params.get("v", [None])[0]
+
+        elif parsed_url.path.startswith("/embed/"):
+            return parsed_url.path.split("/")[-1]
+
+    return None
