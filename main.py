@@ -35,20 +35,6 @@ def extract_embedded_youtube_links(soup):
 
     return youtube_links
 
-def extract_all_youtube_links(soup):
-    youtube_links = []
-    seen_links = set()
-
-    links = extract_youtube_links(soup)
-    embedded_links = extract_embedded_youtube_links(soup)
-
-    for url in links + embedded_links:
-        if url not in seen_links:
-            youtube_links.append(url)
-            seen_links.add(url)
-
-    return youtube_links
-
 def extract_video_id(url):
     parsed_url = urlparse(url)
 
@@ -64,3 +50,19 @@ def extract_video_id(url):
             return parsed_url.path.split("/")[-1]
 
     return None
+
+def extract_all_youtube_links(soup):
+    youtube_links = []
+    seen_video_ids = set()
+
+    links = extract_youtube_links(soup)
+    embedded_links = extract_embedded_youtube_links(soup)
+
+    for url in links + embedded_links:
+        video_id = extract_video_id(url)
+
+        if video_id and video_id not in seen_video_ids:
+            youtube_links.append(url)
+            seen_video_ids.add(video_id)
+
+    return youtube_links
